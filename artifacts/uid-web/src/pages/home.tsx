@@ -32,8 +32,11 @@ export default function Home() {
     if (toFetch.length === 0) return;
     const ids = toFetch.map(e => e.id);
     markFetching(ids, true);
-    await batchFetch(toFetch);
-    markFetching(ids, false);
+    try {
+      await batchFetch(toFetch);
+    } finally {
+      markFetching(ids, false);
+    }
   }, [batchFetch]);
 
   const handleFetchOne = useCallback((entry: UIDEntry) => {
@@ -50,18 +53,10 @@ export default function Home() {
 
   // Auto-fetch pending UIDs on mount
   useEffect(() => {
-    const pending = uids.filter(u => u.status === "pending" && !u.fetchedAt);
+    const pending = uids.filter(u => u.status === "pending");
     if (pending.length > 0) handleBatchFetch(pending);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Auto-retry failed UIDs when setting is on
-  useEffect(() => {
-    if (!prefs.autoRetry) return;
-    const failed = uids.filter(u => u.status === "error" && !fetchingIds.has(u.id));
-    if (failed.length > 0) handleBatchFetch(failed);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefs.autoRetry]);
 
   const filteredUIDs = useMemo(() => {
     const lower = search.toLowerCase();
@@ -149,7 +144,7 @@ export default function Home() {
           </button>
 
           {/* Retry failed */}
-          {stats.error > 0 && (
+          {stats.error > 0 && stats.pending === 0 && fetchingIds.size === 0 && (
             <button
               onClick={() => handleBatchFetch(uids.filter(u => u.status === "error"))}
               className="flex items-center gap-1 h-7 px-2 bg-[var(--card-border)] hover:bg-[var(--primary)] hover:text-white rounded-md transition-colors text-[var(--text-primary)] text-xs"
@@ -171,12 +166,7 @@ export default function Home() {
                   Fetch All Pending ({stats.pending})
                 </DropdownMenuItem>
               )}
-              {stats.error > 0 && (
-                <DropdownMenuItem onClick={() => handleBatchFetch(uids.filter(u => u.status === "error"))}>
-                  Retry All Failed ({stats.error})
-                </DropdownMenuItem>
-              )}
-              {(stats.pending > 0 || stats.error > 0) && <DropdownMenuSeparator className="bg-[var(--card-border)]" />}
+              {stats.pending > 0 && <DropdownMenuSeparator className="bg-[var(--card-border)]" />}
               <DropdownMenuItem onClick={() => setCheckedIds(new Set(uids.map(u => u.id)))}>
                 Select All
               </DropdownMenuItem>
