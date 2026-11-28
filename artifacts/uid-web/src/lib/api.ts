@@ -4,16 +4,30 @@ class FetchAccessRestricted extends Error {}
 
 async function fetchOne(uid: string) {
   let res: Response;
+  let recoveryAttempted = false;
   for (;;) {
     while (Date.now() < resumeAt) {
       await new Promise(resolve => setTimeout(resolve, Math.min(60_000, resumeAt - Date.now())));
     }
-    res = await fetch("/api/fb/uid/fetch", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ uids: [{ uid }] }),
-    });
-    if (res.status !== 429) break;
+    try {
+      res = await fetch("/api/fb/uid/fetch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uids: [{ uid }] }),
+      });
+    } catch (error) {
+      if (recoveryAttempted) throw error;
+      recoveryAttempted = true;
+      resumeAt = Math.max(resumeAt, Date.now() + 3000);
+      continue;
+    }
+
+    if (res.status !== 429 && !(res.status === 503 && res.headers.has("Retry-After"))) {
+      if (recoveryAttempted || ![502, 503, 504].includes(res.status)) break;
+      recoveryAttempted = true;
+      resumeAt = Math.max(resumeAt, Date.now() + 3000);
+      continue;
+    }
     const seconds = Number(res.headers.get("Retry-After"));
     resumeAt = Math.max(resumeAt, Date.now() + 1000 * (seconds > 0 && Number.isFinite(seconds) ? seconds : 60));
   }
