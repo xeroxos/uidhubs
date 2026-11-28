@@ -18,6 +18,29 @@ class UpstreamRestriction extends Error {
   }
 }
 
+const windows1252 = new TextDecoder("windows-1252");
+const windows1252Bytes = new Map(
+  Array.from({ length: 256 }, (_, byte) => [windows1252.decode(Uint8Array.of(byte)), byte] as const),
+);
+
+function normalizeProfileName(name: string | null) {
+  if (!name) return null;
+  // Bengali UTF-8 bytes occasionally arrive decoded as Latin-1 or Windows-1252.
+  if (/à[¦§]/.test(name)) {
+    const bytes = Array.from(name, char => windows1252Bytes.get(char) ??
+      (char.charCodeAt(0) <= 255 ? char.charCodeAt(0) : undefined));
+    if (bytes.every((byte): byte is number => byte !== undefined)) {
+      try {
+        const repaired = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bytes));
+        if (/[\u0980-\u09FF]/u.test(repaired)) return repaired.normalize("NFC");
+      } catch {
+        // Keep the supplied text when it is not a valid round trip.
+      }
+    }
+  }
+  return name.normalize("NFC");
+}
+
 export function createFetcher(request: typeof fetch = fetch, now = Date.now, apiKey?: string) {
   let resumeAt = 0;
   let blocked = false;
@@ -59,7 +82,7 @@ export function createFetcher(request: typeof fetch = fetch, now = Date.now, api
           const data = body?.data;
           const field = (value: unknown) => typeof value === "string" && value.trim() &&
             !/^not found$/i.test(value.trim()) ? value.trim() : null;
-          const name = field(data?.name);
+          const name = normalizeProfileName(field(data?.name));
           const username = field(data?.username);
           const picture = field(data?.profile_pic);
           let profile_pic: string | null = null;
