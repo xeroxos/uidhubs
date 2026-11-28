@@ -56,7 +56,7 @@ export function useUIDs() {
             };
           });
           if (updates.length > 0) updateUIDs(updates);
-          if (res.restrictedUids.size > 0) break;
+          if (res.restrictedUids.size > 0) return "restricted" as const;
         } catch (err) {
           console.error("Chunk fetch failed", err);
           updateUIDs(chunk.map(entry => ({
