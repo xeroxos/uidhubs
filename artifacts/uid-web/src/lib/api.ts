@@ -1,4 +1,4 @@
-const AUTO_WAIT_LIMIT_MS = 15000;
+const AUTO_WAIT_LIMIT_MS = 3000;
 let resumeAt = 0;
 
 export type FetchPauseReason = "rate-limit" | "access";
