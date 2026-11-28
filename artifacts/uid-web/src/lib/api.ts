@@ -1,11 +1,20 @@
-export async function fetchFBProfiles(uids: { uid: string }[]) {
-  if (uids.length === 0) return { results: [] };
+let resumeAt = 0;
 
-  const res = await fetch("/api/fb/uid/fetch", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ uids: uids.map(({ uid }) => ({ uid })) }),
-  });
+async function fetchOne(uid: string) {
+  let res: Response;
+  for (;;) {
+    while (Date.now() < resumeAt) {
+      await new Promise(resolve => setTimeout(resolve, Math.min(60_000, resumeAt - Date.now())));
+    }
+    res = await fetch("/api/fb/uid/fetch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uids: [{ uid }] }),
+    });
+    if (res.status !== 429) break;
+    const seconds = Number(res.headers.get("Retry-After"));
+    resumeAt = Math.max(resumeAt, Date.now() + 1000 * (seconds > 0 && Number.isFinite(seconds) ? seconds : 60));
+  }
 
   if (!res.ok) throw new Error(`API returned ${res.status}`);
 
@@ -22,6 +31,11 @@ export async function fetchFBProfiles(uids: { uid: string }[]) {
       };
     }[];
   }>;
+}
+
+export async function fetchFBProfiles(uids: { uid: string }[]) {
+  const replies = await Promise.allSettled(uids.map(({ uid }) => fetchOne(uid)));
+  return { results: replies.flatMap(reply => reply.status === "fulfilled" ? reply.value.results : []) };
 }
 
 function getSessionId(): string {
