@@ -38,7 +38,7 @@ export function useUIDs() {
           const res = await fetchFBProfiles(chunk.map(u => ({ uid: u.uid })));
           void trackEvent("fetch", chunk.map(u => u.uid));
           const resultsMap = new Map(res.results.map(r => [r.uid, r.result]));
-          const updates = chunk.filter(entry => !res.restrictedUids.has(entry.uid)).map(entry => {
+          const updates = chunk.filter(entry => !res.pausedUids.has(entry.uid)).map(entry => {
             const fbResult = resultsMap.get(entry.uid);
             if (!fbResult) {
               return { id: entry.id, status: 'error' as const, fetchedAt: new Date().toISOString() };
@@ -56,7 +56,7 @@ export function useUIDs() {
             };
           });
           if (updates.length > 0) updateUIDs(updates);
-          if (res.restrictedUids.size > 0) return "restricted" as const;
+          if (res.pauseReason) return res.pauseReason;
         } catch (err) {
           console.error("Chunk fetch failed", err);
           updateUIDs(chunk.map(entry => ({
