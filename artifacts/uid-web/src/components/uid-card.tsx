@@ -107,7 +107,7 @@ function UIDCardImpl({
 
   return (
     <div
-      className="surface-card card-interactive border border-card-border rounded-xl shadow-sm overflow-hidden relative animate-card-in"
+      className="surface-card card-interactive border border-card-border rounded-xl shadow-sm overflow-hidden relative"
       data-testid={`card-uid-${entry.uid}`}
       style={{ transform: `translateX(${swipeX}px)`, transition: swipeX === 0 ? "transform 0.2s ease" : "none" }}
       onTouchStart={onTouchStart}

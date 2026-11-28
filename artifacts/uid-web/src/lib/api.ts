@@ -1,5 +1,7 @@
 let resumeAt = 0;
 
+class FetchAccessRestricted extends Error {}
+
 async function fetchOne(uid: string) {
   let res: Response;
   for (;;) {
@@ -16,6 +18,7 @@ async function fetchOne(uid: string) {
     resumeAt = Math.max(resumeAt, Date.now() + 1000 * (seconds > 0 && Number.isFinite(seconds) ? seconds : 60));
   }
 
+  if (res.status === 401 || res.status === 403) throw new FetchAccessRestricted();
   if (!res.ok) throw new Error(`API returned ${res.status}`);
 
   return res.json() as Promise<{
@@ -35,7 +38,14 @@ async function fetchOne(uid: string) {
 
 export async function fetchFBProfiles(uids: { uid: string }[]) {
   const replies = await Promise.allSettled(uids.map(({ uid }) => fetchOne(uid)));
-  return { results: replies.flatMap(reply => reply.status === "fulfilled" ? reply.value.results : []) };
+  const restrictedUids = new Set(uids.filter((_, index) => {
+    const reply = replies[index];
+    return reply.status === "rejected" && reply.reason instanceof FetchAccessRestricted;
+  }).map(({ uid }) => uid));
+  return {
+    results: replies.flatMap(reply => reply.status === "fulfilled" ? reply.value.results : []),
+    restrictedUids,
+  };
 }
 
 function getSessionId(): string {
