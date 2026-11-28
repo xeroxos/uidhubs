@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim AS web
 WORKDIR /app
 RUN npm install --global pnpm@11.25.0
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY artifacts/uid-web ./artifacts/uid-web
 COPY lib/api-client-react ./lib/api-client-react
 RUN pnpm install --frozen-lockfile && PORT=3000 BASE_PATH=/ pnpm --filter @workspace/uid-web build
