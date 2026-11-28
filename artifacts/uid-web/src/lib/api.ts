@@ -1,17 +1,30 @@
+const AUTO_WAIT_LIMIT_MS = 15000;
 let resumeAt = 0;
 
-class FetchAccessRestricted extends Error {}
+export type FetchPauseReason = "rate-limit" | "access";
+
+class FetchPaused extends Error {
+  reason: FetchPauseReason;
+  constructor(reason: FetchPauseReason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
 
 async function fetchOne(uid: string) {
   let res: Response;
   let recoveryAttempted = false;
+  let rateLimitRetried = false;
   for (;;) {
     while (Date.now() < resumeAt) {
-      await new Promise(resolve => setTimeout(resolve, Math.min(60_000, resumeAt - Date.now())));
+      const remaining = resumeAt - Date.now();
+      if (remaining > AUTO_WAIT_LIMIT_MS) throw new FetchPaused("rate-limit");
+      await new Promise(resolve => setTimeout(resolve, remaining));
     }
     try {
       res = await fetch("/api/fb/uid/fetch", {
         method: "POST",
+        signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ uids: [{ uid }] }),
       });
@@ -28,11 +41,15 @@ async function fetchOne(uid: string) {
       resumeAt = Math.max(resumeAt, Date.now() + 3000);
       continue;
     }
-    const seconds = Number(res.headers.get("Retry-After"));
-    resumeAt = Math.max(resumeAt, Date.now() + 1000 * (seconds > 0 && Number.isFinite(seconds) ? seconds : 60));
+    const header = res.headers.get("Retry-After") ?? "";
+    const now = Date.now();
+    const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now;
+    resumeAt = Math.max(resumeAt, now + (Number.isFinite(delay) ? Math.max(1000, delay) : 60000));
+    if (rateLimitRetried || resumeAt - now > AUTO_WAIT_LIMIT_MS) throw new FetchPaused("rate-limit");
+    rateLimitRetried = true;
   }
 
-  if (res.status === 401 || res.status === 403) throw new FetchAccessRestricted();
+  if (res.status === 401 || res.status === 403) throw new FetchPaused("access");
   if (!res.ok) throw new Error(`API returned ${res.status}`);
 
   return res.json() as Promise<{
@@ -52,13 +69,18 @@ async function fetchOne(uid: string) {
 
 export async function fetchFBProfiles(uids: { uid: string }[]) {
   const replies = await Promise.allSettled(uids.map(({ uid }) => fetchOne(uid)));
-  const restrictedUids = new Set(uids.filter((_, index) => {
-    const reply = replies[index];
-    return reply.status === "rejected" && reply.reason instanceof FetchAccessRestricted;
-  }).map(({ uid }) => uid));
+  const pausedUids = new Set<string>();
+  let pauseReason: FetchPauseReason | undefined;
+  replies.forEach((reply, index) => {
+    if (reply.status === "rejected" && reply.reason instanceof FetchPaused) {
+      pausedUids.add(uids[index].uid);
+      if (!pauseReason || reply.reason.reason === "access") pauseReason = reply.reason.reason;
+    }
+  });
   return {
     results: replies.flatMap(reply => reply.status === "fulfilled" ? reply.value.results : []),
-    restrictedUids,
+    pausedUids,
+    pauseReason,
   };
 }
 
