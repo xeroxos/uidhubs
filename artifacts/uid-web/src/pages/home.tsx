@@ -13,6 +13,7 @@ export default function Home() {
   const { uids, batchFetch, deleteUID, toggleSaved, clearAllUIDs } = useUIDs();
   const { prefs } = usePreferences();
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<UIDEntry["status"] | null>(null);
   const [fetchingIds, setFetchingIds] = useState<Set<string>>(new Set());
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [showPasswords, setShowPasswords] = useState(false);
@@ -65,6 +66,7 @@ export default function Home() {
   const filteredUIDs = useMemo(() => {
     const lower = search.toLowerCase();
     return uids
+      .filter(u => !statusFilter || u.status === statusFilter)
       .filter(u =>
         u.uid.toLowerCase().includes(lower) ||
         (u.name && u.name.toLowerCase().includes(lower)) ||
@@ -75,11 +77,11 @@ export default function Home() {
         const tB = b.fetchedAt ? new Date(b.fetchedAt).getTime() : 0;
         return tB - tA;
       });
-  }, [uids, search]);
+  }, [uids, search, statusFilter]);
 
   // Incremental rendering — only mount a window of cards so a 700+ list stays
   // smooth instead of rendering every card (and image) at once.
-  useEffect(() => { setVisibleCount(40); }, [search]);
+  useEffect(() => { setVisibleCount(40); }, [search, statusFilter]);
 
   const visibleUIDs = useMemo(
     () => filteredUIDs.slice(0, visibleCount),
@@ -199,6 +201,24 @@ export default function Home() {
         </div>
       </div>
 
+      <div role="group" aria-label="Filter by status" className="grid grid-cols-3 gap-1.5">
+        {([
+          ["success", "Success"],
+          ["error", "Failed"],
+          ["pending", "Pending"],
+        ] as const).map(([status, label]) => (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={statusFilter === status}
+            className="rounded-lg border border-card-border bg-card px-2 py-2 text-xs font-semibold text-[var(--text-primary)] aria-pressed:border-[var(--primary)] aria-pressed:text-[var(--primary)]"
+            onClick={() => setStatusFilter(current => current === status ? null : status)}
+          >
+            {label} ({stats[status]})
+          </button>
+        ))}
+      </div>
+
       {/* Search */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
@@ -223,7 +243,7 @@ export default function Home() {
           <p className="text-sm text-[var(--text-muted)] mt-1 mb-5 max-w-[250px]">
             {uids.length === 0
               ? "Your list is empty. Import some UIDs to get started."
-              : "No UIDs match your search."}
+              : statusFilter ? "No UIDs match the current filters." : "No UIDs match your search."}
           </p>
           {uids.length === 0 && (
             <Link

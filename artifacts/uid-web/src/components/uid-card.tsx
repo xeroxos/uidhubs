@@ -57,8 +57,9 @@ function UIDCardImpl({
     else { setCopiedUser(true); setTimeout(() => setCopiedUser(false), 2000); }
   };
 
+  const facebookAppUrl = `fb://profile/${encodeURIComponent(entry.uid)}`;
   const openFB = () => {
-    window.location.href = `fb://profile/${entry.uid}`;
+    window.location.href = facebookAppUrl;
   };
 
   const initials = entry.name
@@ -290,14 +291,14 @@ function UIDCardImpl({
           {/* UID row */}
           <div className="flex items-center gap-1.5 text-xs">
             <span className="text-[var(--text-muted)] font-mono shrink-0 w-7">UID</span>
-            <span
+            <a
+              href={facebookAppUrl}
               className="font-mono text-[var(--text-primary)] truncate cursor-pointer hover:text-[var(--primary)] transition-colors flex-1 min-w-0"
-              onClick={() => copy(entry.uid, "uid")}
-              title="Tap to copy UID"
+              title="Open profile in Facebook app"
               style={{ touchAction: "manipulation" }}
             >
               {entry.uid}
-            </span>
+            </a>
             <button
               onClick={() => copy(entry.uid, "uid")}
               className="shrink-0 text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors p-1.5"
