@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { UIDCard } from "@/components/uid-card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { UIDEntry } from "@/lib/storage";
+import type { FetchPauseReason } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 
 export default function Home() {
@@ -14,7 +15,7 @@ export default function Home() {
   const { prefs } = usePreferences();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<UIDEntry["status"] | null>(null);
-  const [accessRestricted, setAccessRestricted] = useState(false);
+  const [pauseReason, setPauseReason] = useState<FetchPauseReason>();
   const [fetchingIds, setFetchingIds] = useState<Set<string>>(new Set());
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [showPasswords, setShowPasswords] = useState(false);
@@ -33,9 +34,9 @@ export default function Home() {
     if (toFetch.length === 0) return;
     const ids = toFetch.map(e => e.id);
     markFetching(ids, true);
-    setAccessRestricted(false);
+    setPauseReason(undefined);
     try {
-      setAccessRestricted((await batchFetch(toFetch)) === "restricted");
+      setPauseReason(await batchFetch(toFetch));
     } finally {
       markFetching(ids, false);
     }
@@ -146,7 +147,7 @@ export default function Home() {
           </button>
 
           {/* Retry unfinished fetches */}
-          {fetchingIds.size === 0 && ((accessRestricted && stats.pending > 0) || (stats.error > 0 && stats.pending === 0)) && (
+          {fetchingIds.size === 0 && ((pauseReason && stats.pending > 0) || (stats.error > 0 && stats.pending === 0)) && (
             <button
               onClick={() => handleBatchFetch(uids.filter(u => u.status === (stats.pending > 0 ? "pending" : "error")))}
               className="flex items-center gap-1 h-7 px-2 bg-[var(--card-border)] hover:bg-[var(--primary)] hover:text-white rounded-md transition-colors text-[var(--text-primary)] text-xs"
@@ -211,9 +212,10 @@ export default function Home() {
         ))}
       </div>
 
-      {accessRestricted && stats.pending > 0 && (
+      {pauseReason && stats.pending > 0 && (
         <p role="status" className="text-xs text-[var(--text-muted)]">
-          Facebook restricted access. {stats.pending} UIDs are still pending.
+          {pauseReason === "access" ? "Facebook restricted access." : "Facebook requested a pause."}{" "}
+          {stats.pending} UIDs are still pending.
         </p>
       )}
 
