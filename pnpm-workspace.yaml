@@ -1,0 +1,26 @@
+packages:
+  - artifacts/uid-web
+  - lib/api-client-react
+allowBuilds:
+  esbuild: true
+catalog:
+  '@replit/vite-plugin-cartographer': '^0.4.0'
+  '@replit/vite-plugin-dev-banner': '^0.1.0'
+  '@replit/vite-plugin-runtime-error-modal': '^0.0.3'
+  '@tailwindcss/vite': '^4.1.0'
+  '@tanstack/react-query': '^5.90.0'
+  '@types/node': '^24'
+  '@types/react': '^19'
+  '@types/react-dom': '^19'
+  '@vitejs/plugin-react': '^5.1'
+  class-variance-authority: '^0.7.1'
+  clsx: '^2.1.1'
+  framer-motion: '^12'
+  lucide-react: '^0.511.0'
+  react: '^19'
+  react-dom: '^19'
+  tailwind-merge: '^3'
+  tailwindcss: '^4.1.0'
+  vite: '^7'
+  zod: '^3.25.0'
+
