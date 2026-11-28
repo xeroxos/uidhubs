@@ -18,21 +18,23 @@ class UpstreamRestriction extends Error {
   }
 }
 
-export function createFetcher(request: typeof fetch = fetch, now = Date.now) {
+export function createFetcher(request: typeof fetch = fetch, now = Date.now, apiKey?: string) {
   let resumeAt = 0;
   let blocked = false;
 
   return async function profile(uid: string) {
-    let url = new URL("https://www.facebook.com/profile.php");
-    url.searchParams.set("id", uid);
+    let url = new URL(apiKey ? "https://uidapi-one.vercel.app/profile" : "https://www.facebook.com/profile.php");
+    url.searchParams.set(apiKey ? "uid" : "id", uid);
     try {
       for (let hop = 0; hop <= 5; hop++) {
         if (blocked) throw new UpstreamRestriction(403);
         if (resumeAt > now()) throw new UpstreamRestriction(429, Math.ceil((resumeAt - now()) / 1000));
-        if (!hostAllowed(url)) return { status: "error", message: "Unexpected upstream redirect" };
+        if (!apiKey && !hostAllowed(url)) return { status: "error", message: "Unexpected upstream redirect" };
         const response = await request(url, {
           redirect: "manual",
-          headers: { "User-Agent": "UIDHubs/1.0", Accept: "text/html" },
+          headers: apiKey
+            ? { "X-API-Key": apiKey, Accept: "application/json" }
+            : { "User-Agent": "UIDHubs/1.0", Accept: "text/html" },
           signal: AbortSignal.timeout(10000),
         });
         if (response.status === 429 || (response.status === 503 && response.headers.has("Retry-After"))) {
@@ -48,6 +50,33 @@ export function createFetcher(request: typeof fetch = fetch, now = Date.now) {
           await response.body?.cancel();
           throw new UpstreamRestriction(403);
         }
+        if (apiKey) {
+          if (!response.ok) {
+            await response.body?.cancel();
+            return { status: "error", message: "Profile API request failed" };
+          }
+          const body = await response.json();
+          const data = body?.data;
+          const field = (value: unknown) => typeof value === "string" && value.trim() &&
+            !/^not found$/i.test(value.trim()) ? value.trim() : null;
+          const name = field(data?.name);
+          const username = field(data?.username);
+          const picture = field(data?.profile_pic);
+          let profile_pic: string | null = null;
+          if (picture) {
+            const parsed = new URL(picture);
+            if (parsed.protocol === "https:" && !parsed.username && !parsed.password &&
+              [".fbcdn.net", ".fbsbx.com"].some(suffix => parsed.hostname.endsWith(suffix))) profile_pic = parsed.href;
+          }
+          const rawCount = String(data?.follower_count ?? "").replaceAll(",", "").trim();
+          const count = /^\d+$/.test(rawCount) ? Number(rawCount) : NaN;
+          if (body?.success !== true || data?.status !== "success" || (!name && !profile_pic)) {
+            return { status: "error", username, message: "Profile API returned incomplete data" };
+          }
+          return { status: "success", name, username, profile_pic,
+            follower_count: Number.isSafeInteger(count) ? count : null, has_instagram: Boolean(username) };
+        }
+
         const location = response.headers.get("Location");
         if ([301, 302, 303, 307, 308].includes(response.status) && location) {
           await response.body?.cancel();
@@ -152,4 +181,4 @@ export function createApp(profile = createFetcher()) {
   return app;
 }
 
-if (import.meta.main) createApp().listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
+if (import.meta.main) createApp(createFetcher(fetch, Date.now, process.env.UID_API_KEY?.trim())).listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
