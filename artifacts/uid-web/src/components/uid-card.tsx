@@ -138,7 +138,7 @@ function UIDCardImpl({
         {/* Avatar */}
         <div className="avatar-ring shrink-0 rounded-[14px] p-[2px] shadow-md self-start">
           <Avatar className="w-[72px] h-[72px] shrink-0 rounded-[12px] bg-card">
-            <AvatarImage src={entry.profilePic} alt={entry.name || entry.uid} className="object-cover" loading="lazy" />
+            <AvatarImage src={entry.profilePic} alt={entry.name || entry.uid} className="object-scale-down" loading="lazy" />
             <AvatarFallback className="text-sm font-mono font-bold text-[var(--text-muted)] bg-card rounded-[12px]">
               {initials}
             </AvatarFallback>
@@ -151,7 +151,8 @@ function UIDCardImpl({
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <h3
-                className="font-bold text-[var(--text-primary)] text-sm leading-tight truncate"
+                className="font-bold text-[var(--text-primary)] text-sm leading-tight break-words [overflow-wrap:anywhere]"
+                lang={entry.name && /[\u0980-\u09FF]/u.test(entry.name) ? "bn" : undefined}
                 title={entry.name || entry.uid}
               >
                 {entry.name || entry.uid}
