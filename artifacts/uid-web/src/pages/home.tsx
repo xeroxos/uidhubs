@@ -14,6 +14,7 @@ export default function Home() {
   const { prefs } = usePreferences();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<UIDEntry["status"] | null>(null);
+  const [accessRestricted, setAccessRestricted] = useState(false);
   const [fetchingIds, setFetchingIds] = useState<Set<string>>(new Set());
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [showPasswords, setShowPasswords] = useState(false);
@@ -32,8 +33,9 @@ export default function Home() {
     if (toFetch.length === 0) return;
     const ids = toFetch.map(e => e.id);
     markFetching(ids, true);
+    setAccessRestricted(false);
     try {
-      await batchFetch(toFetch);
+      setAccessRestricted((await batchFetch(toFetch)) === "restricted");
     } finally {
       markFetching(ids, false);
     }
@@ -143,10 +145,10 @@ export default function Home() {
             {showPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
           </button>
 
-          {/* Retry failed */}
-          {stats.error > 0 && stats.pending === 0 && fetchingIds.size === 0 && (
+          {/* Retry unfinished fetches */}
+          {fetchingIds.size === 0 && ((accessRestricted && stats.pending > 0) || (stats.error > 0 && stats.pending === 0)) && (
             <button
-              onClick={() => handleBatchFetch(uids.filter(u => u.status === "error"))}
+              onClick={() => handleBatchFetch(uids.filter(u => u.status === (stats.pending > 0 ? "pending" : "error")))}
               className="flex items-center gap-1 h-7 px-2 bg-[var(--card-border)] hover:bg-[var(--primary)] hover:text-white rounded-md transition-colors text-[var(--text-primary)] text-xs"
             >
               <RotateCw className="w-3 h-3" /> Retry
@@ -208,6 +210,12 @@ export default function Home() {
           </button>
         ))}
       </div>
+
+      {accessRestricted && stats.pending > 0 && (
+        <p role="status" className="text-xs text-[var(--text-muted)]">
+          Facebook restricted access. {stats.pending} UIDs are still pending.
+        </p>
+      )}
 
       {/* Search */}
       <div className="relative">
