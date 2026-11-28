@@ -116,17 +116,6 @@ export default function Settings() {
                 data-testid="toggle-swipe-delete"
               />
             </div>
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <Label className="text-base">Auto-retry failed fetches</Label>
-                <p className="text-xs text-muted-foreground">Failed UID গুলো manually refresh করতে হবে।</p>
-              </div>
-              <Switch
-                checked={prefs.autoRetry}
-                onCheckedChange={v => updatePref("autoRetry", v)}
-                data-testid="toggle-auto-retry"
-              />
-            </div>
           </CardContent>
         </Card>
       </div>
