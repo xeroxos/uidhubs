@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { getUIDs, updateUIDs, deleteUID, appendUIDs, toggleSaved, clearAllUIDs, type UIDEntry } from "@/lib/storage";
 import { fetchFBProfiles, trackEvent } from "@/lib/api";
 
-const CHUNK_SIZE = 30;
+const CHUNK_SIZE = 8;
 
 export function useUIDs() {
   const [uids, setUids] = useState<UIDEntry[]>(getUIDs());
